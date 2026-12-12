@@ -6,6 +6,7 @@ body[data-design="express"] .book-main, body[data-design="express"] header.top .
 body[data-design="express"] #flow:not(.hide) { display: block; }
 body[data-design="express"] .flow-side { position: static; }
 body[data-design="express"] .steps { display: none; }
+body[data-design="express"]:not([data-step="1"]) #salon-info { display: none; }
 body[data-design="express"] .step { border-top: 0; }
 body[data-design="express"] .svc-list { border-top: 0; display: grid; gap: var(--space-xs); }
 body[data-design="express"] .svc { border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-field); }

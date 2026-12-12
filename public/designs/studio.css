@@ -25,7 +25,7 @@ body[data-design="studio"] .svc.on { border-color: var(--color-accent); backgrou
 body[data-design="studio"] .step { border-top: 0; padding-top: 0; }
 
 @media (min-width: 60rem) {
-  body[data-design="studio"][data-step="1"] #flow:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md) var(--space-xl); padding-top: var(--space-xl); align-content: start; }
+  body[data-design="studio"][data-step="1"] #flow:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: var(--space-md) var(--space-xl); padding-top: var(--space-xl); align-content: start; }
   body[data-design="studio"][data-step="1"] #studio-hero { grid-column: 1; grid-row: 1 / span 2; }
   body[data-design="studio"][data-step="1"] .flow-side, body[data-design="studio"][data-step="1"] .flow-main { grid-column: 2; }
   body[data-design="studio"] .hero-cover { margin-inline: 0; border-radius: var(--radius-card); }
