@@ -3,7 +3,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const money = (n) => 'GYD ' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const slug = decodeURIComponent(location.pathname.split('/')[2] || '');
 const API = `/api/public/${encodeURIComponent(slug)}`;
-let SALON, SERVICES = [], today, sel = { service: null, date: '', time: '' };
+let SALON, SERVICES = [], CLOSURES = [], today, sel = { service: null, date: '', time: '' };
+let DESIGN, PREVIEW = false;
+window.Designs = {};
+const ASSET_V = '20261212';
 
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -16,9 +19,44 @@ async function call(method, url, body) {
 }
 function setStep(n) {
   [1, 2, 3].forEach((i) => $('st' + i).classList.toggle('on', i <= n));
-  $('step-time').classList.toggle('hide', n < 2);
-  $('step-details').classList.toggle('hide', n < 3);
+  const show = DESIGN.visible(n);
+  ['step-service', 'step-time', 'step-details'].forEach((id) => $(id).classList.toggle('hide', !show.includes(id)));
 }
+const goTo = (step) => {
+  setStep(step);
+  if (step > 1) $(DESIGN.visible(step)[step > 2 ? DESIGN.visible(step).length - 1 : 0]).scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+const context = () => ({ salon: SALON, services: SERVICES, closures: CLOSURES, today, sel, goTo, esc, money, fmtTime });
+
+// Each design is a stylesheet and a small script, loaded once the salon's choice is known.
+function loadDesign(name) {
+  document.body.dataset.design = name;
+  const load = (el) => new Promise((ok, no) => { el.onload = ok; el.onerror = () => no(new Error('The page could not load. Please refresh.')); document.head.append(el); });
+  return Promise.all([
+    load(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/designs/${name}.css?v=${ASSET_V}` })),
+    load(Object.assign(document.createElement('script'), { src: `/designs/${name}.js?v=${ASSET_V}` })),
+  ]).then(() => { DESIGN = window.Designs[name]; });
+}
+
+// ---------- date strip ----------
+// The strip writes to the date input and fires its change event; the input itself appears under "More dates".
+function mountStrip(box, input) {
+  const days = BookingLogic.stripDays(today, SALON.hours, CLOSURES);
+  const draw = () => {
+    const months = [...new Set(days.map((d) => d.month))].join(' / ');
+    box.innerHTML = days.every((d) => d.closed) ? '<p class="muted">No open days in the next two weeks. Use More dates.</p>'
+      : `<div class="strip-month">${months}</div><div class="strip" role="group" aria-label="Date">${days.map((d) =>
+        `<button type="button" class="day-pill ${input.value === d.date ? 'on' : ''}" data-date="${d.date}" aria-pressed="${input.value === d.date}"
+          aria-label="${esc(fmtDate(d.date))}${d.closed ? ', closed' : ''}" ${d.closed ? 'disabled' : ''}><small>${d.dow}</small>${d.day}</button>`).join('')}</div>`;
+  };
+  box.onclick = (e) => {
+    const b = e.target.closest('.day-pill'); if (!b) return;
+    input.value = b.dataset.date; input.dispatchEvent(new Event('change'));
+  };
+  input.addEventListener('change', draw);
+  draw();
+}
+const showPicker = (input) => { input.classList.remove('hide'); input.focus(); try { input.showPicker(); } catch {} };
 
 // ---------- branding ----------
 function applyBrand(s) {
@@ -42,8 +80,9 @@ function renderServices() {
 $('svc-list').onclick = (e) => {
   const b = e.target.closest('.svc'); if (!b) return;
   sel.service = SERVICES.find((s) => s.id === Number(b.dataset.id)); sel.time = '';
-  renderServices(); setStep(2); loadSlots();
-  $('step-time').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  renderServices();
+  if (!DESIGN.advanceOnSelect) { DESIGN.onSelect?.(context()); return; }
+  loadSlots(); goTo(2);
 };
 $('date').onchange = () => { sel.date = $('date').value; sel.time = ''; setStep(2); loadSlots(); };
 
@@ -62,12 +101,14 @@ $('slots').onclick = (e) => {
   sel.time = b.dataset.t;
   $('slots').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
   $('summary').innerHTML = `<b>${esc(sel.service.name)}</b><br>${esc(fmtDate(sel.date))} at ${fmtTime(sel.time)}<br>Deposit to secure: <b>${money(sel.service.deposit)}</b>${SALON.cash ? ' (or pay cash at the salon)' : ''}`;
-  setStep(3);
-  $('step-details').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  DESIGN.onTime?.(context());
+  goTo(3);
 };
 
 $('step-details').onsubmit = async (e) => {
-  e.preventDefault(); $('err-book').textContent = ''; $('book-btn').disabled = true;
+  e.preventDefault();
+  if (PREVIEW || !sel.time) return;
+  $('err-book').textContent = ''; $('book-btn').disabled = true;
   try {
     const r = await call('POST', `${API}/book`, {
       serviceId: sel.service.id, date: sel.date, time: sel.time,
@@ -222,7 +263,9 @@ function manageCard(d) {
     </div>
     <div class="err" id="err-manage" role="alert"></div>
     <div id="move-panel" class="hide">
-      <label for="move-date">New date</label><input id="move-date" type="date" min="${esc(today)}">
+      <label for="move-date">New date</label><div id="move-strip"></div>
+      <button type="button" class="ghost small" id="move-more">More dates</button>
+      <input id="move-date" class="hide" type="date" min="${esc(today)}">
       <div id="move-slots" class="chips"></div><div class="muted" id="move-msg">Choose a date to see free times.</div>
     </div></div>`;
 }
@@ -246,7 +289,11 @@ function wireManage(d, code) {
     catch (x) { $('err-manage').textContent = x.message; cb.disabled = false; }
   };
   const mb = $('move-btn');
-  if (mb) mb.onclick = () => { $('move-panel').classList.toggle('hide'); $('move-date').focus(); };
+  if (mb) {
+    mountStrip($('move-strip'), $('move-date'));
+    $('move-more').onclick = () => showPicker($('move-date'));
+    mb.onclick = () => $('move-panel').classList.toggle('hide');
+  }
   const md = $('move-date');
   if (md) md.onchange = async () => {
     $('move-slots').innerHTML = ''; $('move-msg').textContent = 'Checking availability…';
@@ -271,7 +318,10 @@ function wireManage(d, code) {
 (async () => {
   try {
     const d = await call('GET', API);
-    SALON = d.salon; SERVICES = d.services; today = d.today;
+    SALON = d.salon; SERVICES = d.services; today = d.today; CLOSURES = d.closures || [];
+    const choice = BookingLogic.pickDesign(SALON.design, location.search);
+    PREVIEW = choice.preview;
+    await loadDesign(choice.design);
     document.title = `Book at ${SALON.name}`;
     applyBrand(SALON);
     $('salon-name').textContent = SALON.name;
@@ -285,9 +335,11 @@ function wireManage(d, code) {
     if (SALON.clientEmails) $('email-hint').textContent = `(optional: we’ll email your confirmation${SALON.reminderHours ? ' and a reminder' : ''})`;
     $('date').min = today;
     $('loading').classList.add('hide');
-    const code = new URLSearchParams(location.search).get('code');
-    if (code) return showStatus(code);
-    $('flow').classList.remove('hide'); renderServices();
+    if (BookingLogic.startView(location.search) === 'status') return showStatus(new URLSearchParams(location.search).get('code'));
+    if (PREVIEW) { $('preview-banner').classList.remove('hide'); $('book-btn').disabled = true; }
+    mountStrip($('date-strip'), $('date'));
+    $('date-more').onclick = () => showPicker($('date'));
+    $('flow').classList.remove('hide'); DESIGN.setup(context()); renderServices(); setStep(1);
   } catch (x) {
     $('loading').classList.add('hide'); $('notfound').classList.remove('hide');
     if (!/not found/i.test(x.message)) { $('notfound-title').textContent = 'Booking unavailable'; $('notfound-msg').textContent = x.message; }

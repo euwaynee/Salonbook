@@ -160,6 +160,14 @@ header.top :focus-visible { outline-color: var(--color-accent-ink); }
 .chip.on { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
 #slot-msg { margin-top: var(--space-sm); }
 
+.strip-month { font-weight: 600; margin-bottom: var(--space-xs); }
+.strip { display: flex; gap: var(--space-2xs); overflow-x: auto; padding: var(--space-3xs) var(--space-3xs) var(--space-xs); scroll-snap-type: x proximity; }
+.day-pill { flex: 0 0 3.25rem; flex-direction: column; gap: var(--space-2xs); min-height: 64px; padding: var(--space-xs) 0; border-radius: var(--radius-pill); border-color: var(--color-rule); background: var(--color-field); color: var(--color-ink); scroll-snap-align: start; }
+.day-pill small { font-weight: 400; font-size: var(--text-xs); }
+.day-pill:hover { background: var(--color-paper-2); color: var(--color-ink); border-color: var(--color-ink-2); }
+.day-pill.on, .day-pill.on:hover { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+#date-more, #move-more { margin-block: var(--space-xs); }
+
 #summary { padding: var(--space-md); border-radius: var(--radius-input); background: var(--color-paper-2); color: var(--color-ink); font-size: var(--text-md); line-height: 1.6; }
 #step-details button[type="submit"] { width: 100%; min-height: 48px; margin-top: var(--space-xs); }
 
@@ -285,6 +293,7 @@ table.svcs .c-act button + button { margin-left: var(--space-2xs); }
 }
 @media (prefers-reduced-motion: reduce) {
   button, .btn, input, select, textarea, .tabs button { transition: none; }
+  html { scroll-behavior: auto; }
 }
 .svc-price { text-align: right; flex: 0 0 auto; }
 
