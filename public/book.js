@@ -6,7 +6,7 @@ const API = `/api/public/${encodeURIComponent(slug)}`;
 let SALON, SERVICES = [], CLOSURES = [], today, sel = { service: null, date: '', time: '' };
 let DESIGN, PREVIEW = false;
 window.Designs = {};
-const ASSET_V = '20261212b';
+const ASSET_V = '20261212c';
 
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -23,6 +23,7 @@ function setStep(n) {
   ['step-service', 'step-time', 'step-details'].forEach((id) => $(id).classList.toggle('hide', !show.includes(id)));
   step = n;
   document.body.dataset.step = n;
+  $('find').classList.toggle('hide', n > 1);
   if (!DESIGN.advanceOnSelect) $('back-btn').classList.toggle('hide', n === 1);
   $('action-bar')?.classList.toggle('hide', n > 1 || !SERVICES.length);
   DESIGN.onStep?.(n, context());
@@ -170,11 +171,27 @@ $('step-details').onsubmit = async (e) => {
   }
 };
 
+// ---------- find an existing booking ----------
+$('find-open').onclick = () => {
+  const open = !$('find-form').classList.toggle('hide');
+  $('find-open').setAttribute('aria-expanded', open);
+  if (open) { $('find-code').focus({ preventScroll: true }); scrollToEl($('find-form')); }
+};
+$('find-form').onsubmit = async (e) => {
+  e.preventDefault(); $('err-find').textContent = '';
+  const code = $('find-code').value.trim().toUpperCase();
+  try {
+    const r = await call('POST', `${API}/appointments/${encodeURIComponent(code)}/manage-token`, { phoneLast4: $('find-last4').value });
+    location.href = `${location.pathname}?code=${encodeURIComponent(code)}&t=${encodeURIComponent(r.token)}`;
+  } catch (x) { $('err-find').textContent = x.message; }
+};
+
 // ---------- payment + status ----------
 let poll;
 async function showStatus(code) {
   $('flow').classList.add('hide'); $('status').classList.remove('hide'); clearTimeout(poll);
   bookedUrl = location.href;
+  $('find').classList.add('hide');
   let d;
   try { d = await call('GET', `${API}/appointments/${encodeURIComponent(code)}?t=${encodeURIComponent(manageT())}`); }
   catch (x) { $('status').innerHTML = `<div class="card"><h2>Booking not found</h2><p class="muted">${esc(x.message)}</p><a href="${location.pathname}">Start a new booking</a></div>`; return; }
@@ -389,6 +406,7 @@ function wireManage(d, code) {
     if (PREVIEW) { $('preview-link').href = location.pathname; $('preview-banner').classList.remove('hide'); $('book-btn').disabled = true; }
     mountStrip($('date-strip'), $('date'));
     $('date-more').onclick = () => showPicker($('date'));
+    $('find').classList.remove('hide');
     $('flow').classList.remove('hide'); renderServices(); DESIGN.setup(context()); $('back-btn').onclick = () => history.back(); setStep(1);
   } catch (x) {
     $('loading').classList.add('hide'); $('notfound').classList.remove('hide');

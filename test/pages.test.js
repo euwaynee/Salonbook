@@ -81,3 +81,8 @@ test('book, pay, move and cancel under each design', async () => {
     await ok(s.api('POST', `${a}/cancel`, { t: b.token }));
   }
 });
+
+test('booking page has a Find my booking form', async () => {
+  const { text } = await get(`/s/${salon.slug}`);
+  for (const id of ['find-open', 'find-form', 'find-code', 'find-last4']) assert.match(text, new RegExp(`id="${id}"`));
+});

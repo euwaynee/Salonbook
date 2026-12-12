@@ -120,7 +120,7 @@ PayPal doesn't support GYD, so PayPal deposits are charged in **USD at the salon
 
 ## Client cancellations and changes
 
-Clients can cancel or move their own booking from their booking page. The link in every client email (and the browser
+Clients can cancel or move their own booking from their booking page. **Find my booking**, at the bottom of the booking page's first screen, gets them back to it with the booking code and the last 4 digits of their phone. The link in every client email (and the browser
 they booked in) carries a private token; anyone opening the page with just the booking code confirms the last 4 digits
 of the phone they booked with (5 tries an hour). Under Settings → **Client cancellations and changes** each salon sets:
 

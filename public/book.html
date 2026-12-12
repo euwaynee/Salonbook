@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=20261212b">
+<link rel="stylesheet" href="/style.css?v=20261212c">
 </head>
 <body class="app">
 <header class="top"><div class="wrap narrow"><div class="brand-id"><img id="logo" class="hide" alt="" width="44" height="44" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E"><h1 id="salon-name">Book an appointment</h1></div></div></header>
@@ -57,10 +57,22 @@
 
   <!-- PAYMENT / STATUS -->
   <div id="status" class="hide"></div>
+  <!-- A way back to a booking without the email link: code + phone digits, checked by the server. -->
+  <div id="find" class="hide">
+    <button type="button" class="ghost small" id="find-open" aria-expanded="false" aria-controls="find-form">Find my booking</button>
+    <form id="find-form" class="card hide">
+      <h2>Find my booking</h2>
+      <p class="muted">To view, move or cancel a booking.</p>
+      <label for="find-code">Booking code</label><input id="find-code" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <label for="find-last4">Last 4 digits of your phone number</label><input id="find-last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off">
+      <div class="err" id="err-find" role="alert"></div>
+      <button type="submit">Find booking</button>
+    </form>
+  </div>
   <p class="muted legal-links"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a></p>
 </main>
 
-<script src="/booking-logic.js?v=20261212b"></script>
-<script src="/book.js?v=20261212b"></script>
+<script src="/booking-logic.js?v=20261212c"></script>
+<script src="/book.js?v=20261212c"></script>
 </body>
 </html>
