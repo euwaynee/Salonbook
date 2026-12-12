@@ -152,4 +152,18 @@ CREATE TABLE IF NOT EXISTS paypal_attempts (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_paypal_capture ON paypal_attempts(capture_id) WHERE capture_id IS NOT NULL;
 `);
 
+// Booking page design (classic | studio | express) and the salon's photos for it.
+if (!db.prepare('PRAGMA table_info(salons)').all().some((c) => c.name === 'design')) db.exec("ALTER TABLE salons ADD COLUMN design TEXT NOT NULL DEFAULT 'classic'");
+db.exec(`
+CREATE TABLE IF NOT EXISTS salon_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  salon_id INTEGER NOT NULL REFERENCES salons(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                 -- 'cover' | 'gallery'
+  mime TEXT NOT NULL,
+  data BLOB NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_photos_salon ON salon_photos(salon_id);
+`);
+
 module.exports = db;

@@ -15,6 +15,7 @@ const db = require('./db');
 const google = require('./google');
 const mmg = require('./mmg');
 const paypal = require('./paypal');
+const photos = require('./photos');
 const { seal, open, migrate: sealStoredSecrets } = require('./secrets');
 const { notify, notifyClient, emailEnabled, sendMail } = require('./notify');
 
@@ -152,6 +153,7 @@ const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-
 const publicSalon = (s) => ({
   slug: s.slug, name: s.name, phone: s.phone, address: s.address, timezone: s.timezone,
   brandColor: s.brand_color, logo: s.logo,
+  design: s.design, photos: photos.photosFor(s),
   hours: JSON.parse(s.hours), holdMinutes: s.hold_minutes,
   mmg: { number: s.mmg_number, name: s.mmg_name, checkout: mmg.configured(s) },
   cash: Boolean(s.pay_cash),
@@ -329,6 +331,8 @@ function openSalon(req, res) {
   if (!takingBookings(salon)) { bad(res, 'This salon is not taking online bookings right now. Please contact them directly.', 403); return null; }
   return salon;
 }
+
+photos.publicRoute(app);
 
 app.get('/api/public/:slug', (req, res) => {
   const salon = openSalon(req, res);
@@ -700,6 +704,7 @@ admin.get('/me', (req, res) => {
       mmgNumber: salon.mmg_number, mmgName: salon.mmg_name, depositType: salon.deposit_type, depositValue: salon.deposit_value,
       holdMinutes: salon.hold_minutes, slotStepMin: salon.slot_step_min, capacity: salon.capacity, hours: JSON.parse(salon.hours),
       brandColor: salon.brand_color, logo: salon.logo,
+      design: salon.design, photos: photos.photosFor(salon),
     },
     bookingUrl: `${BASE_URL}/s/${salon.slug}`,
     // Secrets are never sent back to the browser, only whether they are set.
@@ -879,6 +884,14 @@ admin.put('/salon', (req, res) => {
     [15, 20, 30, 45, 60].includes(Number(b.slotStepMin)) ? Number(b.slotStepMin) : s.slot_step_min,
     Math.min(20, Math.max(1, Number(b.capacity ?? s.capacity) || 1)), hours, s.id);
   db.prepare('UPDATE salons SET brand_color = ?, logo = ? WHERE id = ?').run(brandColor, logo, s.id);
+  res.json({ ok: true });
+});
+
+photos.adminRoutes(admin);
+admin.put('/design', (req, res) => {
+  const design = String(req.body?.design);
+  if (!['classic', 'studio', 'express'].includes(design)) return bad(res, 'Choose Classic, Studio or Express.');
+  db.prepare('UPDATE salons SET design = ? WHERE id = ?').run(design, req.salon.id);
   res.json({ ok: true });
 });
 
