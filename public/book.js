@@ -21,12 +21,43 @@ function setStep(n) {
   [1, 2, 3].forEach((i) => $('st' + i).classList.toggle('on', i <= n));
   const show = DESIGN.visible(n);
   ['step-service', 'step-time', 'step-details'].forEach((id) => $(id).classList.toggle('hide', !show.includes(id)));
+  step = n;
+  document.body.dataset.step = n;
+  if (!DESIGN.advanceOnSelect) $('back-btn').classList.toggle('hide', n === 1);
+  $('action-bar')?.classList.toggle('hide', n > 1 || !SERVICES.length);
+  DESIGN.onStep?.(n, context());
 }
-const goTo = (step) => {
-  setStep(step);
-  if (step > 1) $(DESIGN.visible(step)[step > 2 ? DESIGN.visible(step).length - 1 : 0]).scrollIntoView({ behavior: 'smooth', block: 'start' });
+// Designs that show one screen at a time get a history entry per screen, so the phone's Back button works.
+let step = 1;
+const goTo = (n) => {
+  const screen = (i) => DESIGN.visible(i).join();
+  const changed = screen(n) !== screen(step);
+  if (!DESIGN.advanceOnSelect && changed) history.pushState({ step: n }, '', location.href);
+  setStep(n);
+  if (DESIGN.advanceOnSelect) $(DESIGN.visible(n).at(-1)).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else if (changed) window.scrollTo(0, 0);
 };
-const context = () => ({ salon: SALON, services: SERVICES, closures: CLOSURES, today, sel, goTo, esc, money, fmtTime });
+window.addEventListener('popstate', (e) => {
+  if (!DESIGN || DESIGN.advanceOnSelect) return;
+  // Back from (or to) a booking's status page: load that address afresh.
+  if (!$('status').classList.contains('hide') || BookingLogic.startView(location.search) === 'status') return location.reload();
+  setStep(e.state?.step || 1);
+});
+// The fixed bottom button of a one-screen-at-a-time design.
+function actionBar(html, beforeChoosing) {
+  const bar = Object.assign(document.createElement('div'), { id: 'action-bar', innerHTML: `<div class="bar-inner">${html}</div>` });
+  $('flow').append(bar);
+  bar.querySelector('#next-btn').onclick = () => {
+    if (!sel.service) {
+      beforeChoosing();
+      bar.querySelector('.bar-note').textContent = 'Choose a service first';
+      $('step-service').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    loadSlots(); goTo(2);
+  };
+}
+const context = () => ({ salon: SALON, services: SERVICES, closures: CLOSURES, today, sel, preview: PREVIEW, goTo, actionBar, esc, money, fmtTime });
 
 // Each design is a stylesheet and a small script, loaded once the salon's choice is known.
 function loadDesign(name) {
@@ -81,7 +112,7 @@ $('svc-list').onclick = (e) => {
   const b = e.target.closest('.svc'); if (!b) return;
   sel.service = SERVICES.find((s) => s.id === Number(b.dataset.id)); sel.time = '';
   renderServices();
-  if (!DESIGN.advanceOnSelect) { DESIGN.onSelect?.(context()); return; }
+  if (!DESIGN.advanceOnSelect) { DESIGN.onSelect(context()); return; }
   loadSlots(); goTo(2);
 };
 $('date').onchange = () => { sel.date = $('date').value; sel.time = ''; setStep(2); loadSlots(); };
@@ -101,8 +132,11 @@ $('slots').onclick = (e) => {
   sel.time = b.dataset.t;
   $('slots').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
   $('summary').innerHTML = `<b>${esc(sel.service.name)}</b><br>${esc(fmtDate(sel.date))} at ${fmtTime(sel.time)}<br>Deposit to secure: <b>${money(sel.service.deposit)}</b>${SALON.cash ? ' (or pay cash at the salon)' : ''}`;
-  DESIGN.onTime?.(context());
   goTo(3);
+  if (!DESIGN.advanceOnSelect && DESIGN.visible(3).length > 1) {
+    $('book-btn').disabled = PREVIEW;
+    $('step-details').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 };
 
 $('step-details').onsubmit = async (e) => {
@@ -339,7 +373,7 @@ function wireManage(d, code) {
     if (PREVIEW) { $('preview-banner').classList.remove('hide'); $('book-btn').disabled = true; }
     mountStrip($('date-strip'), $('date'));
     $('date-more').onclick = () => showPicker($('date'));
-    $('flow').classList.remove('hide'); DESIGN.setup(context()); renderServices(); setStep(1);
+    $('flow').classList.remove('hide'); renderServices(); DESIGN.setup(context()); $('back-btn').onclick = () => history.back(); setStep(1);
   } catch (x) {
     $('loading').classList.add('hide'); $('notfound').classList.remove('hide');
     if (!/not found/i.test(x.message)) { $('notfound-title').textContent = 'Booking unavailable'; $('notfound-msg').textContent = x.message; }

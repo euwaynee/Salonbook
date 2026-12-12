@@ -1,0 +1,14 @@
+/* Express: compact rounded header, one narrow column, quick to the point. */
+body[data-design="express"] { --radius-input: 14px; --radius-card: 20px; }
+body[data-design="express"] header.top { border-radius: 0 0 26px 26px; }
+body[data-design="express"] header.top .brand-id img { border-radius: 50%; }
+body[data-design="express"] .book-main, body[data-design="express"] header.top .wrap { max-width: 720px; }
+body[data-design="express"] #flow:not(.hide) { display: block; }
+body[data-design="express"] .flow-side { position: static; }
+body[data-design="express"] .steps { display: none; }
+body[data-design="express"] .step { border-top: 0; }
+body[data-design="express"] .svc-list { border-top: 0; display: grid; gap: var(--space-xs); }
+body[data-design="express"] .svc { border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-field); }
+body[data-design="express"] .svc.on { border-color: var(--color-accent); background: var(--color-paper-2); }
+body[data-design="express"] button:not(.svc):not(.day-pill):not(.tabs button), body[data-design="express"] .btn { border-radius: var(--radius-pill); }
+body[data-design="express"] header.top button { border-radius: var(--radius-pill); }

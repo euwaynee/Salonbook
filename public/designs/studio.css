@@ -1,0 +1,33 @@
+/* Studio: cover photo, rounded sheet, pill buttons, one screen at a time. */
+body[data-design="studio"] { --radius-input: 16px; --radius-card: 24px; }
+body[data-design="studio"][data-step="1"] header.top { display: none; }
+body[data-design="studio"][data-step="1"] .book-main { padding-top: 0; }
+body[data-design="studio"] #flow:not(.hide) { display: block; }
+body[data-design="studio"] .flow-side { position: static; }
+body[data-design="studio"] .steps, body[data-design="studio"] #salon-info { display: none; }
+body[data-design="studio"] button:not(.svc):not(.day-pill):not(.tabs button), body[data-design="studio"] .btn { border-radius: var(--radius-pill); }
+
+.hero-cover { height: clamp(180px, 42vw, 320px); margin-inline: calc(var(--gutter) * -1); background: var(--color-accent); display: grid; place-items: center; overflow: hidden; }
+.hero-cover > img:not(.hero-logo) { width: 100%; height: 100%; object-fit: cover; }
+.hero-logo { width: 96px; height: 96px; border-radius: var(--radius-card); object-fit: cover; background: var(--color-field); }
+.hero-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); margin-top: var(--space-sm); }
+.hero-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+#studio-hero h1 { margin: var(--space-md) 0 var(--space-2xs); overflow-wrap: anywhere; max-width: none; }
+.hero-today { font-weight: 600; margin-top: var(--space-2xs); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-block: var(--space-md); }
+#studio-tabs { margin-bottom: var(--space-md); }
+.hours-list > div { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); border-bottom: 1px solid var(--color-rule); }
+.hours-list dd { margin: 0; font-variant-numeric: tabular-nums; }
+body[data-design="studio"] #step-service > h2 { display: none; }
+body[data-design="studio"] .svc-list { border-top: 0; display: grid; gap: var(--space-xs); }
+body[data-design="studio"] .svc { border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--color-field); }
+body[data-design="studio"] .svc.on { border-color: var(--color-accent); background: var(--color-paper-2); }
+body[data-design="studio"] .step { border-top: 0; padding-top: 0; }
+
+@media (min-width: 60rem) {
+  body[data-design="studio"][data-step="1"] #flow:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md) var(--space-xl); padding-top: var(--space-xl); align-content: start; }
+  body[data-design="studio"][data-step="1"] #studio-hero { grid-column: 1; grid-row: 1 / span 2; }
+  body[data-design="studio"][data-step="1"] .flow-side, body[data-design="studio"][data-step="1"] .flow-main { grid-column: 2; }
+  body[data-design="studio"] .hero-cover { margin-inline: 0; border-radius: var(--radius-card); }
+  body[data-design="studio"]:not([data-step="1"]) .book-main { max-width: 720px; }
+}

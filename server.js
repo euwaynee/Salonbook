@@ -153,7 +153,7 @@ const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-
 const publicSalon = (s) => ({
   slug: s.slug, name: s.name, phone: s.phone, address: s.address, timezone: s.timezone,
   brandColor: s.brand_color, logo: s.logo,
-  design: s.design, photos: photos.photosFor(s),
+  design: s.design, photos: photos.photosFor(s), policy: s.cancel_policy,
   hours: JSON.parse(s.hours), holdMinutes: s.hold_minutes,
   mmg: { number: s.mmg_number, name: s.mmg_name, checkout: mmg.configured(s) },
   cash: Boolean(s.pay_cash),
