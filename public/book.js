@@ -6,7 +6,7 @@ const API = `/api/public/${encodeURIComponent(slug)}`;
 let SALON, SERVICES = [], CLOSURES = [], today, sel = { service: null, date: '', time: '' };
 let DESIGN, PREVIEW = false;
 window.Designs = {};
-const ASSET_V = '20261212';
+const ASSET_V = '20261212b';
 
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -29,19 +29,25 @@ function setStep(n) {
 }
 // Designs that show one screen at a time get a history entry per screen, so the phone's Back button works.
 let step = 1;
+let bookedUrl = '';   // set once a booking is on screen
+let notice = '';      // shown with the next list of times
+const scrollToEl = (el) => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 const goTo = (n) => {
   const screen = (i) => DESIGN.visible(i).join();
   const changed = screen(n) !== screen(step);
   if (!DESIGN.advanceOnSelect && changed) history.pushState({ step: n }, '', location.href);
   setStep(n);
-  if (DESIGN.advanceOnSelect) $(DESIGN.visible(n).at(-1)).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (DESIGN.advanceOnSelect) scrollToEl($(DESIGN.visible(n).at(-1)));
   else if (changed) window.scrollTo(0, 0);
 };
 window.addEventListener('popstate', (e) => {
   if (!DESIGN || DESIGN.advanceOnSelect) return;
-  // Back from (or to) a booking's status page: load that address afresh.
-  if (!$('status').classList.contains('hide') || BookingLogic.startView(location.search) === 'status') return location.reload();
-  setStep(e.state?.step || 1);
+  // Older entries have no booking code: keep the client's booking on screen and in the address.
+  if (bookedUrl) return history.replaceState(null, '', bookedUrl);
+  if (BookingLogic.startView(location.search) === 'status') return location.reload();
+  const n = BookingLogic.reachableStep(e.state?.step || 1, sel);
+  setStep(n);
+  if (n === 2) loadSlots();
 });
 // The fixed bottom button of a one-screen-at-a-time design.
 function actionBar(html, beforeChoosing) {
@@ -51,7 +57,7 @@ function actionBar(html, beforeChoosing) {
     if (!sel.service) {
       beforeChoosing();
       bar.querySelector('.bar-note').textContent = 'Choose a service first';
-      $('step-service').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToEl($('step-service'));
       return;
     }
     loadSlots(); goTo(2);
@@ -118,24 +124,27 @@ $('svc-list').onclick = (e) => {
 $('date').onchange = () => { sel.date = $('date').value; sel.time = ''; setStep(2); loadSlots(); };
 
 async function loadSlots() {
+  const extra = notice; notice = '';
   if (!sel.service || !sel.date) { $('slots').innerHTML = ''; $('slot-msg').textContent = 'Choose a date to see available times.'; return; }
   $('slots').innerHTML = ''; $('slot-msg').textContent = 'Checking availability…';
   try {
     const { slots, closed } = await call('GET', `${API}/slots?service=${sel.service.id}&date=${sel.date}`);
     $('slot-msg').textContent = closed ? `The salon is closed that day${closed.note ? ` (${closed.note})` : ''}. Please pick another date.`
       : slots.length ? '' : 'No times available that day. Please try another date.';
+    if (extra) $('slot-msg').textContent = `${extra} ${$('slot-msg').textContent}`.trim();
     $('slots').innerHTML = slots.map((t) => `<button type="button" class="chip ${sel.time === t ? 'on' : ''}" data-t="${t}">${fmtTime(t)}</button>`).join('');
   } catch (x) { $('slot-msg').textContent = x.message; }
 }
 $('slots').onclick = (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
   sel.time = b.dataset.t;
+  $('err-book').textContent = '';
   $('slots').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
   $('summary').innerHTML = `<b>${esc(sel.service.name)}</b><br>${esc(fmtDate(sel.date))} at ${fmtTime(sel.time)}<br>Deposit to secure: <b>${money(sel.service.deposit)}</b>${SALON.cash ? ' (or pay cash at the salon)' : ''}`;
   goTo(3);
   if (!DESIGN.advanceOnSelect && DESIGN.visible(3).length > 1) {
     $('book-btn').disabled = PREVIEW;
-    $('step-details').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToEl($('step-details'));
   }
 };
 
@@ -152,7 +161,12 @@ $('step-details').onsubmit = async (e) => {
     showStatus(r.code);
   } catch (x) {
     $('err-book').textContent = x.message; $('book-btn').disabled = false;
-    if (/just taken/i.test(x.message)) { sel.time = ''; setStep(2); loadSlots(); }
+    if (/just taken/i.test(x.message)) {
+      sel.time = ''; notice = x.message;
+      // Where details had a screen of their own, go back to the times; the history handler reloads them.
+      if (!DESIGN.advanceOnSelect && DESIGN.visible(3).length === 1) history.back();
+      else { setStep(2); loadSlots(); scrollToEl($('step-time')); }
+    }
   }
 };
 
@@ -160,6 +174,7 @@ $('step-details').onsubmit = async (e) => {
 let poll;
 async function showStatus(code) {
   $('flow').classList.add('hide'); $('status').classList.remove('hide'); clearTimeout(poll);
+  bookedUrl = location.href;
   let d;
   try { d = await call('GET', `${API}/appointments/${encodeURIComponent(code)}?t=${encodeURIComponent(manageT())}`); }
   catch (x) { $('status').innerHTML = `<div class="card"><h2>Booking not found</h2><p class="muted">${esc(x.message)}</p><a href="${location.pathname}">Start a new booking</a></div>`; return; }
@@ -370,7 +385,8 @@ function wireManage(d, code) {
     $('date').min = today;
     $('loading').classList.add('hide');
     if (BookingLogic.startView(location.search) === 'status') return showStatus(new URLSearchParams(location.search).get('code'));
-    if (PREVIEW) { $('preview-banner').classList.remove('hide'); $('book-btn').disabled = true; }
+    history.replaceState({ step: 1 }, '', location.href);
+    if (PREVIEW) { $('preview-link').href = location.pathname; $('preview-banner').classList.remove('hide'); $('book-btn').disabled = true; }
     mountStrip($('date-strip'), $('date'));
     $('date-more').onclick = () => showPicker($('date'));
     $('flow').classList.remove('hide'); renderServices(); DESIGN.setup(context()); $('back-btn').onclick = () => history.back(); setStep(1);

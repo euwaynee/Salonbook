@@ -27,7 +27,10 @@
   }
   const startView = (search) => (new URLSearchParams(search).get('code') ? 'status' : 'flow');
 
-  const api = { stripDays, todayLine, pickDesign, startView };
+  // The furthest screen that has what it needs: history can outlive the choices (reload, discarded tab).
+  const reachableStep = (target, sel) => (!sel.service ? 1 : !sel.time ? Math.min(target, 2) : target);
+
+  const api = { stripDays, todayLine, pickDesign, startView, reachableStep };
   if (typeof module !== 'undefined') module.exports = api;
   else root.BookingLogic = api;
 })(this);

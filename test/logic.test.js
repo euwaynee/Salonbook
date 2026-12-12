@@ -32,3 +32,11 @@ test('return links go to the status screen', () => {
   assert.equal(startView('?code=AB12CD&mmg=failed'), 'status');
   assert.equal(startView('?design=studio'), 'flow');
 });
+
+test('a step is only reachable once its choices are made', () => {
+  const { reachableStep } = require('../public/booking-logic');
+  assert.equal(reachableStep(3, { service: null, time: '' }), 1);
+  assert.equal(reachableStep(3, { service: { id: 1 }, time: '' }), 2);
+  assert.equal(reachableStep(3, { service: { id: 1 }, time: '09:00' }), 3);
+  assert.equal(reachableStep(1, { service: { id: 1 }, time: '09:00' }), 1);
+});
