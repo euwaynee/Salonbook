@@ -53,3 +53,31 @@ test('booking page gets the salon’s cancellation policy', async () => {
   await salon.api('PUT', '/api/admin/client-changes', { enabled: true, cutoffHours: 24, policy: 'Deposits are kept for late changes.' });
   assert.equal((await salon.api('GET', `/api/public/${salon.slug}`)).body.salon.policy, 'Deposits are kept for late changes.');
 });
+
+test('settings offers all three designs and photo uploads', async () => {
+  const { text } = await get('/admin.html');
+  for (const d of ['classic', 'studio', 'express']) assert.match(text, new RegExp(`name="design" value="${d}"`));
+  assert.match(text, /id="f-cover"/);
+  assert.match(text, /id="f-gallery"/);
+});
+
+test('book, pay, move and cancel under each design', async () => {
+  const s = await app.newSalon();
+  const ok = async (p) => { const r = await p; assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  await ok(s.api('PUT', '/api/admin/salon', { mmgNumber: '6000000' }));
+  const { id } = await ok(s.api('POST', '/api/admin/services', { name: 'Cut', durationMin: 30, price: 2000 }));
+  for (const design of ['classic', 'studio', 'express']) {
+    await ok(s.api('PUT', '/api/admin/design', { design }));
+    // A date a few weeks out, stepping over Sundays.
+    const d = new Date(Date.now() + 20 * 864e5);
+    if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
+    const date = d.toISOString().slice(0, 10);
+    const base = `/api/public/${s.slug}`;
+    const { slots } = await ok(s.api('GET', `${base}/slots?service=${id}&date=${date}`));
+    const b = await ok(s.api('POST', `${base}/book`, { serviceId: id, date, time: slots[0], name: 'Test Client', phone: '6001234' }));
+    const a = `${base}/appointments/${b.code}`;
+    await ok(s.api('POST', `${a}/payment`, { method: 'mmg', reference: 'TXN12345' }));
+    await ok(s.api('POST', `${a}/reschedule`, { t: b.token, date, time: slots[4] }));
+    await ok(s.api('POST', `${a}/cancel`, { t: b.token }));
+  }
+});

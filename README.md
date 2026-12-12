@@ -47,6 +47,7 @@ this feature count as confirmed. Without SMTP, new accounts start confirmed, sin
 ## Branding and QR code
 
 - **Settings → Branding:** pick a brand colour and upload a logo (shrunk automatically). Both appear on that salon's booking page; each salon is styled independently, and salons that set nothing get the default plum colour. Pale colours are darkened automatically so the white header text stays readable.
+- **Settings → Booking page design:** choose **Classic** (three steps on one page), **Studio** (cover photo, gallery, salon details, then *Book Appointment*) or **Express** (services, then time and details on one screen). **Preview** opens your link in that design with booking turned off. Studio uses one cover photo and up to four gallery photos; they are shrunk in the browser, stored in the database (so backups include them) and removable.
 - **Dashboard → "QR code for your shop":** a QR code pointing at the salon's booking link, with **Print poster** (salon name, logo, QR, link) and **Download QR (SVG)** for printing elsewhere. Set `BASE_URL` to your real public address *before* printing, because the QR encodes it.
 
 ## Google Calendar sync

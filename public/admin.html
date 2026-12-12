@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=20261121d">
+<link rel="stylesheet" href="/style.css?v=20261212">
 </head>
 <body class="app">
 <header class="top"><div class="wrap">
@@ -142,6 +142,43 @@
             <img id="logo-prev" class="hide" alt="Logo preview" width="56" height="56" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E">
             <button id="logo-clear" type="button" class="ghost small hide">Remove logo</button>
           </div>
+        </div>
+      </div>
+
+      <div class="set" id="design-set">
+        <header>
+          <h3>Booking page design</h3>
+          <p class="muted">What clients see when they open your link. Your colour and logo apply to all three. Changes here save straight away.</p>
+        </header>
+        <div>
+          <div class="design-cards" role="radiogroup" aria-label="Booking page design">
+            <div class="design-card">
+              <label><input type="radio" name="design" value="classic">
+                <span class="thumb thumb-classic" aria-hidden="true"><i></i><i></i><i></i></span>
+                <b>Classic</b><small class="muted">Simple steps on one page</small></label>
+              <a class="preview-link" data-design="classic" target="_blank" rel="noopener">Preview</a>
+            </div>
+            <div class="design-card">
+              <label><input type="radio" name="design" value="studio">
+                <span class="thumb thumb-studio" aria-hidden="true"><i></i><i></i><i></i></span>
+                <b>Studio</b><small class="muted">Cover photo and gallery first</small></label>
+              <a class="preview-link" data-design="studio" target="_blank" rel="noopener">Preview</a>
+            </div>
+            <div class="design-card">
+              <label><input type="radio" name="design" value="express">
+                <span class="thumb thumb-express" aria-hidden="true"><i></i><i></i><i></i></span>
+                <b>Express</b><small class="muted">Quickest way to book</small></label>
+              <a class="preview-link" data-design="express" target="_blank" rel="noopener">Preview</a>
+            </div>
+          </div>
+          <label for="f-cover">Cover photo <span class="muted">(used by Studio)</span></label>
+          <input id="f-cover" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="cover-list" class="photo-list"></div>
+          <label for="f-gallery">Gallery <span class="muted">(up to four, used by Studio)</span></label>
+          <input id="f-gallery" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="gallery-list" class="photo-list"></div>
+          <div class="err" id="err-design" role="alert"></div>
+          <span id="design-msg" class="ok-msg" role="status"></span>
         </div>
       </div>
 
@@ -449,6 +486,7 @@ function fillSettings() {
   renderHours(s.hours);
   $('f-color').value = s.brandColor || '#6b2d57'; LOGO = null; $('f-logo').value = ''; showLogo(s.logo);
   $('booking-url').value = ME.bookingUrl; $('open-link').href = ME.bookingUrl;
+  showDesign();
 }
 $('settings-form').onsubmit = async (e) => {
   e.preventDefault(); $('err-set').textContent = ''; $('saved').textContent = '';
@@ -485,6 +523,50 @@ $('f-logo').onchange = async (e) => {
   } catch (x) { $('err-set').textContent = x.message; }
 };
 $('logo-clear').onclick = () => { LOGO = ''; showLogo(''); $('f-logo').value = ''; };
+
+// ---------- booking page design + photos (saved as soon as they change) ----------
+// Redraws only this block, so unsaved edits elsewhere in Settings are kept.
+function showDesign() {
+  const s = ME.salon;
+  document.querySelectorAll('input[name="design"]').forEach((r) => r.checked = r.value === s.design);
+  document.querySelectorAll('.preview-link').forEach((a) => a.href = `${ME.bookingUrl}?design=${a.dataset.design}`);
+  const tile = (p, what) => `<figure><img src="${esc(p.url)}" alt="${what}"><button type="button" class="ghost small" data-photo="${p.id}">Remove</button></figure>`;
+  $('cover-list').innerHTML = s.photos.cover ? tile(s.photos.cover, 'Cover photo') : '';
+  $('gallery-list').innerHTML = s.photos.gallery.map((p) => tile(p, 'Gallery photo')).join('');
+}
+async function saveDesign(work, done) {
+  $('err-design').textContent = ''; $('design-msg').textContent = '';
+  try { await work(); $('design-msg').textContent = done; }
+  catch (x) { $('err-design').textContent = x.message; }
+  const { salon } = await api('GET', '/api/admin/me');
+  ME.salon.design = salon.design; ME.salon.photos = salon.photos; showDesign();
+}
+async function shrinkPhoto(file, max) {
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That file is not a usable image.')); i.src = URL.createObjectURL(file); });
+  for (let size = max; size >= 320; size = Math.round(size * 0.75)) {
+    const k = Math.min(1, size / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    for (const quality of [0.85, 0.7, 0.55]) {
+      const out = c.toDataURL('image/jpeg', quality);
+      if (out.length <= 250000) return out;
+    }
+  }
+  throw new Error('That photo is too large. Please try another one.');
+}
+document.querySelectorAll('input[name="design"]').forEach((r) => r.onchange = () =>
+  saveDesign(() => api('PUT', '/api/admin/design', { design: r.value }), 'Design saved'));
+for (const [id, kind, max] of [['f-cover', 'cover', 1200], ['f-gallery', 'gallery', 800]]) {
+  $(id).onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    await saveDesign(async () => api('POST', '/api/admin/photos', { kind, data: await shrinkPhoto(file, max) }), 'Photo added');
+    e.target.value = '';
+  };
+}
+$('design-set').onclick = (e) => {
+  const b = e.target.closest('[data-photo]'); if (!b) return;
+  saveDesign(() => api('DELETE', `/api/admin/photos/${b.dataset.photo}`), 'Photo removed');
+};
 
 $('print-poster').onclick = () => {
   const s = ME.salon, w = window.open('', '_blank'); if (!w) return alert('Please allow pop-ups to print the poster.');
