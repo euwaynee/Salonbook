@@ -182,6 +182,7 @@ const tokenOk = (a, t) => {
   return got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
 };
 const MAX_RESCHEDULES = 3;
+const MAX_UNCONFIRMED = 3; // per phone number, per salon
 // What the client may still do with this booking, and why not if they can't.
 function manageState(salon, a) {
   if (!['pending_payment', 'payment_submitted', 'confirmed'].includes(a.status)) return { canCancel: false, canReschedule: false, reason: 'inactive' };
@@ -382,6 +383,13 @@ app.post('/api/public/:slug/book', limit('book', 15, 3600e3), (req, res) => {
   if (closureOn(salon.id, b.date)) return bad(res, 'The salon is closed that day. Please pick another date.', 409);
   // better-sqlite3 is synchronous, so check + insert below cannot interleave with another request.
   if (!slotsFor(salon, service, b.date).includes(b.time)) return bad(res, 'Sorry, that time was just taken. Please pick another.', 409);
+
+  // Cash and reported-payment bookings wait for the owner and never expire, so cap them per phone number.
+  // Compared on the last 7 digits, so +592 600 1234 and 600-1234 are the same phone.
+  const last7 = (p) => p.replace(/\D/g, '').slice(-7);
+  const waiting = db.prepare(`SELECT client_phone FROM appointments WHERE salon_id = ? AND status IN ('pending_payment','payment_submitted') AND start_local > ?`)
+    .all(salon.id, nowLocal(salon.timezone)).filter((a) => last7(a.client_phone) === last7(phone)).length;
+  if (waiting >= MAX_UNCONFIRMED) return bad(res, `You already have ${MAX_UNCONFIRMED} bookings waiting to be confirmed. Please wait for the salon to confirm them, or contact the salon.`, 409);
 
   const start = `${b.date}T${b.time}`;
   const code = crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
@@ -1117,6 +1125,10 @@ app.get('/api/google/connect', requireOwner, (req, res) => {
 app.get('/api/google/callback', async (req, res) => {
   const st = verify(String(req.query.state || ''));
   if (!st || st.n !== 'g' || req.query.error || !req.query.code) return res.redirect('/admin.html?google=error');
+  // The browser finishing this must be signed in as the owner who started it, or someone could send
+  // another person their own connect link and receive that person's calendar.
+  const session = verify(parseCookies(req).sb_session);
+  if (!session || session.n || session.oid !== st.oid) return res.redirect('/admin.html?google=other-user');
   try {
     const t = await google.exchangeCode(String(req.query.code));
     if (!t.refresh_token) return res.redirect('/admin.html?google=error');

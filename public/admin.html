@@ -806,7 +806,7 @@ function renderVerify(flag) {
   renderVerify(q.get('verified'));
   if (q.get('verified')) history.replaceState(null, '', '/admin.html' + (q.get('welcome') ? '?welcome=1' : ''));
   if (q.get('welcome')) $('welcome').classList.remove('hide');
-  const gmsg = { connected: 'Google Calendar connected.', error: 'Google connection failed. Please try again.', unconfigured: 'Google sync is not configured on this server.' }[q.get('google')];
+  const gmsg = { connected: 'Google Calendar connected.', error: 'Google connection failed. Please try again.', unconfigured: 'Google sync is not configured on this server.', 'other-user': 'Google Calendar was not connected. Start from Settings while signed in to your own account.' }[q.get('google')];
   if (gmsg) { alert(gmsg); history.replaceState(null, '', '/admin.html'); }
   await Promise.all([loadAppts(), loadServices(), loadOwners(), loadClosures()]);
 })();

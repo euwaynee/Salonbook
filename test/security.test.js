@@ -130,3 +130,34 @@ test('booking refuses a list of email addresses', async () => {
   assert.equal((await s.book({ email: 'a@b.com,c@d.com' })).status, 400);
   assert.equal((await s.book({ email: 'a+x@b.com' })).status, 200);
 });
+
+// ---------- unconfirmed bookings per phone ----------
+test('one phone number holds at most 3 unconfirmed bookings', async () => {
+  const s = await bookable();
+  for (const phone of ['600-1234', '+592 600 1234', '6001234']) assert.equal((await s.book({ phone })).status, 200, phone);
+  const fourth = await s.book({ phone: '592-600-1234' });
+  assert.equal(fourth.status, 409);
+  assert.equal((await s.book({ phone: '600-9999' })).status, 200);
+  const rows = (await s.api('GET', '/api/admin/appointments')).body;
+  await s.api('POST', `/api/admin/appointments/${rows[0].id}/confirm`);
+  assert.equal((await s.book()).status, 200);
+});
+
+test('old unconfirmed bookings do not count', async () => {
+  const s = await bookable();
+  for (let i = 0; i < 3; i++) await s.book();
+  db.prepare(`UPDATE appointments SET status = 'payment_submitted', start_local = '2020-01-01T09:00', end_local = '2020-01-01T09:30'
+    WHERE salon_id = (SELECT id FROM salons WHERE slug = ?)`).run(s.slug);
+  assert.equal((await s.book()).status, 200);
+});
+
+// ---------- Google Calendar connect, old page copies ----------
+test('Google connect finishes only for the owner who started it', async () => {
+  const a = await salon(), b = await salon();
+  const url = `/api/google/callback?code=x&state=${sign({ oid: ownerRow(a.email).id, exp: later(), n: 'g' })}`;
+  for (const who of [browser(), b.api]) assert.equal((await who('GET', url)).location, '/admin.html?google=other-user');
+});
+
+test('old copies of pages are not served', async () => {
+  assert.equal((await browser()('GET', '/index.html.bak-20261106')).status, 404);
+});
