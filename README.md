@@ -139,6 +139,13 @@ Owners get an email when a client books, reports a manual MMG or PayPal.me payme
 
 **Forgot your password?** on the sign-in page emails a one-time link (valid 1 hour) to choose a new password. It needs SMTP set up as above. Without email, reset from the server's shell: `node reset-password.js <email>`.
 
+## Account security
+
+- Changing or resetting a password signs that owner out on every other device. Change it under Settings → **Change password**.
+- The owner who set up a salon can remove the others (Settings → **Owners & managers**). Events already in a removed owner's Google Calendar stay there.
+- The email confirmation link signs you in only the first time.
+- A phone number can hold at most 3 unconfirmed upcoming bookings per salon.
+
 ## Privacy policy and terms
 
 `/privacy` and `/terms` are served from the templates in `legal/` and are the links to give Google on the OAuth consent screen (authorized domain: the top-level domain of `BASE_URL`). Set `OPERATOR_NAME` and `CONTACT_EMAIL` in `.env` to show who runs the server and how to reach them. Keep the *Google user data* section in step with what `google.js` actually does.
