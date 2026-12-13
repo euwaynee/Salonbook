@@ -72,3 +72,32 @@ test('verify link signs in only once', async () => {
   assert.equal(again.setCookie, null);
   assert.equal(again.location, '/admin.html?verified=1');
 });
+
+// ---------- change password, remove co-owners ----------
+test('changing the password needs the current one and ends other sessions', async () => {
+  const s = await salon(), other = await signIn(s.email);
+  const change = (current, password) => s.api('POST', '/api/admin/password', { current, password });
+  assert.equal((await change('wrongpassword', 'newpassword1')).status, 403);
+  assert.equal((await change('password123', 'short')).status, 400);
+  assert.equal((await change('password123', 'newpassword1')).status, 200);
+  assert.equal(await me(s.api), 200);
+  assert.equal(await me(other), 401);
+});
+
+test('only the first owner can remove co-owners', async () => {
+  const s = await salon(), stranger = await salon();
+  const add = (name) => s.api('POST', '/api/admin/owners', { name, email: `${name}-${s.slug}@example.test`, password: 'password123' });
+  await add('co'); await add('two');
+  const rows = (await s.api('GET', '/api/admin/owners')).body;
+  const [first, co, two] = rows;
+  assert.deepEqual([first.first, first.you, first.removable], [true, true, false]);
+  assert.deepEqual([co.first, co.you, co.removable], [false, false, true]);
+  const coApi = await signIn(co.email);
+  assert.equal((await coApi('GET', '/api/admin/owners')).body.some((o) => o.removable), false);
+  assert.equal((await coApi('DELETE', `/api/admin/owners/${first.id}`)).status, 403);
+  assert.equal((await coApi('DELETE', `/api/admin/owners/${two.id}`)).status, 403);
+  assert.equal((await s.api('DELETE', `/api/admin/owners/${first.id}`)).status, 409);
+  assert.equal((await stranger.api('DELETE', `/api/admin/owners/${co.id}`)).status, 404);
+  assert.equal((await s.api('DELETE', `/api/admin/owners/${co.id}`)).status, 200);
+  assert.equal(await me(coApi), 401);
+});

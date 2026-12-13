@@ -337,6 +337,22 @@
         <div class="err" id="err-own"></div>
       </div>
     </div>
+
+    <div class="set">
+      <header>
+        <h3>Change password</h3>
+        <p class="muted">Changing it signs you out on every other device.</p>
+      </header>
+      <div>
+        <form id="pw-form" class="row">
+          <div><label for="pw-current">Current password</label><input id="pw-current" type="password" autocomplete="current-password" required></div>
+          <div><label for="pw-new">New password</label><input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></div>
+          <button type="submit">Change password</button>
+        </form>
+        <div class="err" id="err-pw" role="alert"></div>
+        <p class="ok-msg" id="pw-msg" role="status"></p>
+      </div>
+    </div>
   </section>
   </div>
 </main>
@@ -741,8 +757,20 @@ function renderGoogle() {
 }
 async function loadOwners() {
   const list = await api('GET', '/api/admin/owners');
-  $('owners-list').innerHTML = list.map((o) => `<div><b>${esc(o.name)}</b><span>${esc(o.email)}</span><span class="muted">${o.googleConnected ? 'Calendar connected' : 'Calendar not connected'}</span></div>`).join('');
+  $('owners-list').innerHTML = list.map((o) => `<div><b>${esc(o.name)}</b><span>${esc(o.email)}</span><span class="muted">${o.googleConnected ? 'Calendar connected' : 'Calendar not connected'}</span>${o.removable ? `<button type="button" class="small danger" data-del-owner="${o.id}" data-name="${esc(o.name)}">Remove</button>` : ''}</div>`).join('');
 }
+$('owners-list').onclick = async (e) => {
+  const b = e.target.closest('[data-del-owner]'); if (!b) return;
+  if (!confirm(`Remove ${b.dataset.name}? They will no longer be able to sign in to this salon. Bookings already in their Google Calendar stay there.`)) return;
+  $('err-own').textContent = ''; b.disabled = true;
+  try { await api('DELETE', `/api/admin/owners/${b.dataset.delOwner}`); await loadOwners(); }
+  catch (x) { $('err-own').textContent = x.message; b.disabled = false; }
+};
+$('pw-form').onsubmit = async (e) => {
+  e.preventDefault(); $('err-pw').textContent = ''; $('pw-msg').textContent = '';
+  try { await api('POST', '/api/admin/password', { current: $('pw-current').value, password: $('pw-new').value }); e.target.reset(); $('pw-msg').textContent = 'Password changed.'; }
+  catch (x) { $('err-pw').textContent = x.message; }
+};
 $('owner-add').onsubmit = async (e) => {
   e.preventDefault(); $('err-own').textContent = '';
   try { await api('POST', '/api/admin/owners', { name: $('o-name').value, email: $('o-email').value, password: $('o-pass').value }); e.target.reset(); await loadOwners(); }

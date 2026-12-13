@@ -983,8 +983,31 @@ admin.post('/owners', (req, res) => {
   db.prepare('INSERT INTO owners (salon_id, email, name, password_hash) VALUES (?,?,?,?)').run(req.salon.id, em, str(name), bcrypt.hashSync(String(password), 10));
   res.json({ ok: true });
 });
-admin.get('/owners', (req, res) =>
-  res.json(db.prepare('SELECT id, name, email, google_email AS googleEmail, google_refresh_token IS NOT NULL AS googleConnected FROM owners WHERE salon_id = ?').all(req.salon.id)));
+// The salon's first owner (the one who registered it) is the only one who can remove the others.
+const firstOwnerId = (salonId) => db.prepare('SELECT MIN(id) AS id FROM owners WHERE salon_id = ?').get(salonId).id;
+admin.get('/owners', (req, res) => {
+  const first = firstOwnerId(req.salon.id);
+  res.json(db.prepare('SELECT id, name, email, google_email AS googleEmail, google_refresh_token IS NOT NULL AS googleConnected FROM owners WHERE salon_id = ? ORDER BY id')
+    .all(req.salon.id)
+    .map((o) => ({ ...o, first: o.id === first, you: o.id === req.owner.id, removable: req.owner.id === first && o.id !== first })));
+});
+admin.delete('/owners/:id', (req, res) => {
+  const o = db.prepare('SELECT id, email FROM owners WHERE id = ? AND salon_id = ?').get(Number(req.params.id), req.salon.id);
+  if (!o) return bad(res, 'Owner not found.', 404);
+  if (req.owner.id !== firstOwnerId(req.salon.id)) return bad(res, 'Only the person who set up this salon can remove owners.', 403);
+  if (o.id === req.owner.id) return bad(res, 'You can’t remove your own login.', 409);
+  db.prepare('DELETE FROM owners WHERE id = ?').run(o.id);
+  console.log(`Salon ${req.salon.id}: ${req.owner.email} removed owner ${o.email}`);
+  res.json({ ok: true });
+});
+
+admin.post('/password', limit('password', 10, 3600e3), (req, res) => {
+  const pw = String(req.body?.password || '');
+  if (!bcrypt.compareSync(String(req.body?.current || ''), req.owner.password_hash)) return bad(res, 'Your current password is not right.', 403);
+  if (pw.length < 8) return bad(res, 'Password must be at least 8 characters.');
+  setPassword(res, req.owner, pw);
+  res.json({ ok: true });
+});
 
 app.use('/api/admin', admin);
 
