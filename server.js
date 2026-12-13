@@ -217,14 +217,15 @@ function requireOwner(req, res, next) {
   const p = verify(parseCookies(req).sb_session);
   if (!p || p.n) return bad(res, 'Please sign in.', 401); // p.n marks single-purpose tokens (reset links, OAuth state), never sessions
   const owner = db.prepare('SELECT * FROM owners WHERE id = ?').get(p.oid);
-  if (!owner) return bad(res, 'Please sign in.', 401);
+  // p.m ties the session to the password it was made with: changing or resetting it ends every other session.
+  if (!owner || p.m !== pwMark(owner)) return bad(res, 'Please sign in.', 401);
   req.owner = owner;
   req.salon = db.prepare('SELECT * FROM salons WHERE id = ?').get(owner.salon_id);
   if (req.salon.suspended_at && !isPlatformAdmin(owner)) return bad(res, SUSPENDED_MSG, 403);
   next();
 }
-const setSession = (res, ownerId) =>
-  res.cookie('sb_session', sign({ oid: ownerId, exp: Date.now() + 14 * 864e5 }), {
+const setSession = (res, owner) =>
+  res.cookie('sb_session', sign({ oid: owner.id, m: pwMark(owner), exp: Date.now() + 14 * 864e5 }), {
     httpOnly: true, sameSite: 'lax', secure: SECURE_COOKIE, maxAge: 14 * 864e5,
   });
 
@@ -248,8 +249,9 @@ app.post('/api/auth/register', limit('register', 10, 3600e3), (req, res) => {
       .run(sid, em, str(name), bcrypt.hashSync(String(password), 10), verified).lastInsertRowid;
   });
   const oid = tx();
-  if (!verified) sendVerifyEmail(db.prepare('SELECT * FROM owners WHERE id = ?').get(oid));
-  setSession(res, oid);
+  const owner = db.prepare('SELECT * FROM owners WHERE id = ?').get(oid);
+  if (!verified) sendVerifyEmail(owner);
+  setSession(res, owner);
   res.json({ ok: true, slug });
 });
 
@@ -267,8 +269,10 @@ app.get('/api/auth/verify', limit('verify', 20, 3600e3), (req, res) => {
   const p = verify(str(req.query.t, 800));
   const owner = p && p.n === 'ev' ? db.prepare('SELECT * FROM owners WHERE id = ?').get(p.oid) : null;
   if (!owner || owner.email !== p.e) return res.redirect('/admin.html?verified=0');
+  // Only the first click signs in, so an old email can't be used to get into the account later.
+  if (owner.email_verified) return res.redirect('/admin.html?verified=1');
   db.prepare('UPDATE owners SET email_verified = 1 WHERE id = ?').run(owner.id);
-  setSession(res, owner.id); // clicking the emailed link proves they own the address, same as a password reset
+  setSession(res, owner); // clicking the emailed link proves they own the address, same as a password reset
   res.redirect('/admin.html?verified=1');
 });
 
@@ -278,13 +282,19 @@ app.post('/api/auth/login', limit('login', 10, 15 * 60e3), (req, res) => {
     return bad(res, 'Incorrect email or password.', 401);
   const salon = db.prepare('SELECT suspended_at FROM salons WHERE id = ?').get(owner.salon_id);
   if (salon?.suspended_at && !isPlatformAdmin(owner)) return bad(res, SUSPENDED_MSG, 403);
-  setSession(res, owner.id);
+  setSession(res, owner);
   res.json({ ok: true });
 });
 
 app.post('/api/auth/logout', (req, res) => { res.clearCookie('sb_session'); res.json({ ok: true }); });
 
 // ---------- password reset by email ----------
+// Saves a new password and signs this browser in with it. Every older session stops working.
+function setPassword(res, owner, pw) {
+  const password_hash = bcrypt.hashSync(pw, 10);
+  db.prepare('UPDATE owners SET password_hash = ? WHERE id = ?').run(password_hash, owner.id);
+  setSession(res, { ...owner, password_hash });
+}
 // The emailed link carries a signed 1-hour token tied to the current password hash, so it dies once the password changes.
 const pwMark = (owner) => crypto.createHmac('sha256', SECRET).update('pw:' + owner.password_hash).digest('base64url').slice(0, 16);
 
@@ -314,8 +324,7 @@ app.post('/api/auth/reset', limit('reset', 10, 3600e3), (req, res) => {
   if (!owner || p.m !== pwMark(owner)) return bad(res, 'This reset link has expired or was already used. Ask for a new one.', 410);
   const pw = String(req.body?.password || '');
   if (pw.length < 8) return bad(res, 'Password must be at least 8 characters.');
-  db.prepare('UPDATE owners SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(pw, 10), owner.id);
-  setSession(res, owner.id);
+  setPassword(res, owner, pw);
   res.json({ ok: true });
 });
 

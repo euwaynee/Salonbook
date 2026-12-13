@@ -2,7 +2,7 @@
 // Reset an owner's password from the server's shell.
 //   node reset-password.js            -> lists owner accounts
 //   node reset-password.js <email>    -> prompts (hidden) for a new password
-// Existing login sessions keep working until they expire (14 days).
+// Changing the password signs that owner out everywhere.
 const fs = require('fs');
 const path = require('path');
 try {
