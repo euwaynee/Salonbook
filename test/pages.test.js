@@ -86,3 +86,13 @@ test('booking page has a Find my booking form', async () => {
   const { text } = await get(`/s/${salon.slug}`);
   for (const id of ['find-open', 'find-form', 'find-code', 'find-last4']) assert.match(text, new RegExp(`id="${id}"`));
 });
+
+test('every page links the SalonBook icons', async () => {
+  for (const url of ['/', '/admin.html', '/platform.html', '/reset.html', `/s/${salon.slug}`, '/privacy', '/terms']) {
+    const { text } = await get(url);
+    assert.match(text, /rel="icon" href="\/favicon\.ico"/, url);
+    assert.match(text, /rel="icon" href="\/icon\.svg" type="image\/svg\+xml"/, url);
+    assert.match(text, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/, url);
+  }
+  for (const url of ['/favicon.ico', '/icon.svg', '/apple-touch-icon.png']) assert.equal((await get(url)).status, 200, url);
+});

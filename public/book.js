@@ -6,7 +6,7 @@ const API = `/api/public/${encodeURIComponent(slug)}`;
 let SALON, SERVICES = [], CLOSURES = [], today, sel = { service: null, date: '', time: '' };
 let DESIGN, PREVIEW = false;
 window.Designs = {};
-const ASSET_V = '20261212c';
+const ASSET_V = '20261213';
 
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -104,7 +104,12 @@ function applyBrand(s) {
   const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const root = document.documentElement.style;
   root.setProperty('--brand', hex(r, g, b)); root.setProperty('--brand-dark', hex(r * 0.75, g * 0.75, b * 0.75));
-  if (s.logo) { $('logo').src = s.logo; $('logo').classList.remove('hide'); }
+  if (s.logo) {
+    $('logo').src = s.logo; $('logo').classList.remove('hide');
+    // The salon's own logo also stands in for the SalonBook icon on its booking page.
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => l.remove());
+    for (const rel of ['icon', 'apple-touch-icon']) document.head.append(Object.assign(document.createElement('link'), { rel, href: s.logo }));
+  }
 }
 
 // ---------- booking flow ----------
