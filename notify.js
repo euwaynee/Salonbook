@@ -1,6 +1,7 @@
 // Owner notifications. Each channel is a function (salon, owners, message) => Promise.
 // Email is the only channel today; add WhatsApp/SMS by pushing another entry onto CHANNELS.
 const db = require('./db');
+const { validEmail } = require('./email');
 
 let transport = null;
 const SMTP = {
@@ -137,7 +138,7 @@ const CLIENT_TEMPLATES = {
 const toPay = (a) => (a.pay_method === 'cash' ? a.price : Math.max(0, a.price - a.deposit));
 
 function notifyClient(kind, salon, a, { link } = {}) {
-  if (!emailEnabled() || !salon.client_emails || !a.client_email) return Promise.resolve(false);
+  if (!emailEnabled() || !salon.client_emails || !validEmail(a.client_email)) return Promise.resolve(false);
   const t = CLIENT_TEMPLATES[kind](a, salon);
   const lines = [
     `Hi ${a.client_name},`, '', t.lead, '',

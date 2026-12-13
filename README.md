@@ -10,7 +10,7 @@ cp .env.example .env     # edit BASE_URL etc.
 npm start                # http://localhost:3000
 ```
 
-Requires Node 18+. Data lives in `salonbook.db` (SQLite) — back this file up.
+Requires Node 20+. Data lives in `salonbook.db` (SQLite) — back this file up.
 
 1. Open the site → **Register your salon** (creates the salon + first owner).
 2. **Services** tab: add services, durations, prices.

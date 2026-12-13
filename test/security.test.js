@@ -101,3 +101,32 @@ test('only the first owner can remove co-owners', async () => {
   assert.equal((await s.api('DELETE', `/api/admin/owners/${co.id}`)).status, 200);
   assert.equal(await me(coApi), 401);
 });
+
+// ---------- one email address ----------
+test('validEmail accepts one plain address only', () => {
+  const { validEmail } = require('../email');
+  for (const bad of ['a@b.com,c@d.com', 'a@b.com;c@d.com', 'x<a@b.com>', '"a"@b.com', 'a@b@c.com', 'a b@c.com', 'a@b']) assert.equal(validEmail(bad), false, bad);
+  for (const ok of ["o'neil+salon@mail.co.uk", 'first.last-x@sub.example.gy']) assert.equal(validEmail(ok), true, ok);
+});
+
+async function bookable() {
+  const s = await salon();
+  const svc = (await s.api('POST', '/api/admin/services', { name: 'Cut', durationMin: 30, price: 1000 })).body.id;
+  const all = [0, 1, 2, 3, 4, 5, 6];
+  await s.api('PUT', '/api/admin/salon', { hours: Object.fromEntries(all.map((d) => [d, ['09:00', '17:00']])) });
+  const date = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  const client = browser();
+  let slot = 9 * 60;
+  const book = (extra = {}) => {
+    const time = `${String(Math.floor(slot / 60)).padStart(2, '0')}:${String(slot % 60).padStart(2, '0')}`;
+    slot += 30;
+    return client('POST', `/api/public/${s.slug}/book`, { serviceId: svc, date, time, name: 'Client', phone: '600-1234', ...extra });
+  };
+  return { ...s, book };
+}
+
+test('booking refuses a list of email addresses', async () => {
+  const s = await bookable();
+  assert.equal((await s.book({ email: 'a@b.com,c@d.com' })).status, 400);
+  assert.equal((await s.book({ email: 'a+x@b.com' })).status, 200);
+});

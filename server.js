@@ -16,6 +16,7 @@ const google = require('./google');
 const mmg = require('./mmg');
 const paypal = require('./paypal');
 const photos = require('./photos');
+const { validEmail } = require('./email');
 const { seal, open, migrate: sealStoredSecrets } = require('./secrets');
 const { notify, notifyClient, emailEnabled, sendMail } = require('./notify');
 
@@ -235,7 +236,7 @@ app.get('/api/auth/options', (req, res) => res.json({ codeRequired: Boolean(REGI
 app.post('/api/auth/register', limit('register', 10, 3600e3), (req, res) => {
   const { salonName, name, email, password, code } = req.body || {};
   if (REGISTRATION_CODE && code !== REGISTRATION_CODE) return bad(res, 'Invalid registration code.', 403);
-  if (!str(salonName) || !str(name) || !/^\S+@\S+\.\S+$/.test(str(email)) || String(password || '').length < 8)
+  if (!str(salonName) || !str(name) || !validEmail(str(email)) || String(password || '').length < 8)
     return bad(res, 'Salon name, your name, a valid email and a password of 8+ characters are required.');
   const em = str(email).toLowerCase();
   if (db.prepare('SELECT 1 FROM owners WHERE email = ?').get(em)) return bad(res, 'That email is already registered.', 409);
@@ -301,7 +302,7 @@ const pwMark = (owner) => crypto.createHmac('sha256', SECRET).update('pw:' + own
 app.post('/api/auth/forgot', limit('forgot', 5, 3600e3), (req, res) => {
   if (!emailEnabled()) return bad(res, 'Password reset by email is not set up on this server. Ask whoever runs it to reset your password.', 409);
   const em = str(req.body?.email).toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(em)) return bad(res, 'Enter the email you sign in with.');
+  if (!validEmail(em)) return bad(res, 'Enter the email you sign in with.');
   const owner = db.prepare('SELECT * FROM owners WHERE email = ?').get(em);
   // Same answer whether or not the account exists, so this can't be used to find out who has one.
   if (owner) {
@@ -374,7 +375,7 @@ app.post('/api/public/:slug/book', limit('book', 15, 3600e3), (req, res) => {
   const name = str(b.name, 80), phone = str(b.phone, 30), email = str(b.email, 120);
   if (name.length < 2) return bad(res, 'Please enter your name.');
   if (phone.replace(/\D/g, '').length < 7) return bad(res, 'Please enter a valid phone number.');
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) return bad(res, 'That email address looks wrong.');
+  if (email && !validEmail(email)) return bad(res, 'That email address looks wrong.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(str(b.date, 10)) || !/^\d{2}:\d{2}$/.test(str(b.time, 5))) return bad(res, 'Please pick a date and time.');
 
   expireStaleHolds();
@@ -977,7 +978,7 @@ admin.post('/appointments/:id/cancel', async (req, res) => {
 // Add another owner/manager to the same salon (each connects their own Google calendar).
 admin.post('/owners', (req, res) => {
   const { name, email, password } = req.body || {};
-  if (!str(name) || !/^\S+@\S+\.\S+$/.test(str(email)) || String(password || '').length < 8) return bad(res, 'Name, valid email and 8+ character password required.');
+  if (!str(name) || !validEmail(str(email)) || String(password || '').length < 8) return bad(res, 'Name, valid email and 8+ character password required.');
   const em = str(email).toLowerCase();
   if (db.prepare('SELECT 1 FROM owners WHERE email = ?').get(em)) return bad(res, 'That email is already registered.', 409);
   db.prepare('INSERT INTO owners (salon_id, email, name, password_hash) VALUES (?,?,?,?)').run(req.salon.id, em, str(name), bcrypt.hashSync(String(password), 10));
