@@ -757,7 +757,7 @@ function renderGoogle() {
 }
 async function loadOwners() {
   const list = await api('GET', '/api/admin/owners');
-  $('owners-list').innerHTML = list.map((o) => `<div><b>${esc(o.name)}</b><span>${esc(o.email)}</span><span class="muted">${o.googleConnected ? 'Calendar connected' : 'Calendar not connected'}</span>${o.removable ? `<button type="button" class="small danger" data-del-owner="${o.id}" data-name="${esc(o.name)}">Remove</button>` : ''}</div>`).join('');
+  $('owners-list').innerHTML = list.map((o) => `<div><b>${esc(o.name)}</b><span>${esc(o.email)}</span><span class="o-end"><span class="muted">${o.googleConnected ? 'Calendar connected' : 'Calendar not connected'}</span>${o.removable ? `<button type="button" class="small danger" data-del-owner="${o.id}" data-name="${esc(o.name)}">Remove</button>` : ''}</span></div>`).join('');
 }
 $('owners-list').onclick = async (e) => {
   const b = e.target.closest('[data-del-owner]'); if (!b) return;
